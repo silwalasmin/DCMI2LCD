@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug (J-Link)",
+      "cwd": "${workspaceFolder}",
+      "executable": "./build/Debug/DCMI2LCD.elf",
+      "request": "launch",  
+      "type": "cortex-debug",
+      "servertype": "jlink",
+      "device": "STM32H750VB",
+      "interface": "swd",
+      "runToEntryPoint": "main"
+    }
+  ]
+}
