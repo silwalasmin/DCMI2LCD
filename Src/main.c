@@ -23,7 +23,6 @@
 #include "dma.h"
 #include "i2c.h"
 #include "spi.h"
-#include "stm32h7xx_hal.h"
 #include "tim.h"
 #include "gpio.h"
 
@@ -66,9 +65,9 @@ void SystemClock_Config(void);
 #define FrameHeight 160
 #endif
 // picture buffer
-uint16_t pic[FrameWidth][FrameHeight];
-uint32_t DCMI_FrameIsReady;
-uint32_t Camera_FPS=0;
+uint16_t pic[FrameHeight][FrameWidth] __attribute__((aligned(32)));
+volatile uint32_t DCMI_FrameIsReady;
+volatile uint32_t Camera_FPS = 0;
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -151,6 +150,7 @@ void LED_Blink(uint32_t Hdelay, uint32_t Ldelay)
   */
 int main(void)
 {
+
   /* USER CODE BEGIN 1 */
 
 #ifdef W25Qxx
@@ -186,38 +186,24 @@ int main(void)
   MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
   uint8_t text[20];
-	
+
   LCD_Test();
 
-  sprintf((char *)&text, "Camera Not Found");
-  LCD_ShowString(0, 58, ST7735Ctx.Width, 16, 16, text);
+  Camera_Init_Device(&hi2c1, FRAMESIZE_QQVGA);
+  ST7735_LCD_Driver.FillRect(&st7735_pObj, 0, 58, ST7735Ctx.Width, 16, BLACK);
 
-  //	HAL_TIM_PWM_Start(&htim1,TIM_CHANNEL_1);
-  //	HAL_Delay(10);
-  #ifdef TFT96
-	Camera_Init_Device(&hi2c1, FRAMESIZE_QQVGA);
-	#elif TFT18
-	Camera_Init_Device(&hi2c1, FRAMESIZE_QQVGA2);
-	#endif
-	//clean Ypos 58
-	ST7735_LCD_Driver.FillRect(&st7735_pObj, 0, 58, ST7735Ctx.Width, 16, BLACK);
-	
   while (HAL_GPIO_ReadPin(KEY_GPIO_Port, KEY_Pin) == GPIO_PIN_RESET)
   {
-
-    sprintf((char *)&text, "Camera id:0x%x   ", hcamera.device_id);
+    sprintf((char *)text, "Camera id:0x%x   ", hcamera.device_id);
     LCD_ShowString(0, 58, ST7735Ctx.Width, 16, 12, text);
-
     LED_Blink(5, 500);
 
-    sprintf((char *)&text, "LongPress K1 to Run");
+    sprintf((char *)text, "LongPress K1 to Run");
     LCD_ShowString(0, 58, ST7735Ctx.Width, 16, 12, text);
-
     LED_Blink(5, 500);
   }
 
-  HAL_DCMI_Start_DMA(&hdcmi, DCMI_MODE_CONTINUOUS, (uint32_t)&pic, FrameWidth * FrameHeight * 2 / 4);
-
+  HAL_DCMI_Start_DMA(&hdcmi, DCMI_MODE_CONTINUOUS, (uint32_t)pic, sizeof(pic) / 4);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -231,11 +217,9 @@ int main(void)
     {
       DCMI_FrameIsReady = 0;
 			
-      #ifdef TFT96
+
 			ST7735_FillRGBRect(&st7735_pObj,0,0,(uint8_t *)&pic[20][0], ST7735Ctx.Width, 80);
-			#elif TFT18
-			ST7735_FillRGBRect(&st7735_pObj,0,0,(uint8_t *)&pic[0][0], ST7735Ctx.Width, ST7735Ctx.Height);
-			#endif
+
 			sprintf((char *)&text,"%dFPS",Camera_FPS);
 			LCD_ShowString(5,5,60,16,12,text);
 			
@@ -258,11 +242,13 @@ void SystemClock_Config(void)
   /** Supply configuration update enable
   */
   HAL_PWREx_ConfigSupply(PWR_LDO_SUPPLY);
+
   /** Configure the main internal regulator output voltage
   */
   __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE0);
 
   while(!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {}
+
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
@@ -283,6 +269,7 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+
   /** Initializes the CPU, AHB and APB buses clocks
   */
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
@@ -337,8 +324,7 @@ void Error_Handler(void)
   }
   /* USER CODE END Error_Handler_Debug */
 }
-
-#ifdef  USE_FULL_ASSERT
+#ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.
@@ -354,5 +340,3 @@ void assert_failed(uint8_t *file, uint32_t line)
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */
-
-/************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
